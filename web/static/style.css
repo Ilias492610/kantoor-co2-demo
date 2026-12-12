@@ -1,0 +1,25 @@
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  background: #f5f6f7;
+  color: #24292f;
+  font: 16px/1.5 Arial, Helvetica, sans-serif;
+}
+
+a { color: #14528e; }
+h1, h2, h3 { margin: 0 0 12px; }
+h1 { font-size: 26px; }
+h2 { font-size: 19px; }
+h3 { font-size: 16px; }
+p { margin: 0 0 10px; }
+p:empty { display: none; }
+:focus-visible { outline: 2px solid #14528e; outline-offset: 3px; }
+
+.wrap {
+  width: min(940px, calc(100% - 32px));
+  margin: 0 auto;
+}
+
+main { padding: 24px 0 40px; }
