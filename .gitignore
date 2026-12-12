@@ -1,0 +1,32 @@
+# Runtime en ontwikkelomgeving
+.env
+.env.*
+!.env.example
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.pio/
+*.obj
+*.exe
+
+# Lokale gegevens en sleutels
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.db
+*.db-*
+*.key
+*.pem
+*.crt
+*.pfx
+*.log
+*.jsonl
+secrets.h
+tls_ca.h
+.local/
