@@ -39,3 +39,18 @@ p:empty { display: none; }
 .brand { color: inherit; font-size: 18px; font-weight: bold; text-decoration: none; }
 nav a[aria-current="page"] { color: inherit; font-weight: bold; }
 main { padding: 24px 0 40px; }
+
+.panel {
+  background: white;
+  border: 1px solid #ccd3da;
+  border-radius: 3px;
+  padding: 16px;
+  margin-bottom: 16px;
+}
+
+.error {
+  border: 1px solid;
+  border-radius: 3px;
+}
+.error { background: #fff3e1; color: #742f0f; border-color: #e4c29b; }
+.error { padding: 10px; margin-bottom: 14px; }

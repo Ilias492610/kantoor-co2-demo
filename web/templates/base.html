@@ -22,6 +22,8 @@
     </div>
   </header>
   <main class="wrap{% if page == 'login' %} login-wrap{% endif %}">
+    <noscript><p class="error">Zet JavaScript aan om de metingen te bekijken.</p></noscript>
+    <p id="page-error" class="error" role="alert" hidden></p>
     {% block content %}{% endblock %}
   </main>
 </body>
