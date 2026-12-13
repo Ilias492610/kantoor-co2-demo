@@ -22,4 +22,20 @@ p:empty { display: none; }
   margin: 0 auto;
 }
 
+.site-header {
+  background: white;
+  border-bottom: 1px solid #ccd3da;
+}
+
+.header-row, nav {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.header-row { justify-content: space-between; }
+.header-row { padding: 12px 0; }
+.brand { color: inherit; font-size: 18px; font-weight: bold; text-decoration: none; }
+nav a[aria-current="page"] { color: inherit; font-weight: bold; }
 main { padding: 24px 0 40px; }

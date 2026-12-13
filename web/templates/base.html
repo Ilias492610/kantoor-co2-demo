@@ -7,6 +7,20 @@
   <link rel="stylesheet" href="/static/style.css">
 </head>
 <body data-page="{{ page }}"{% if device_id %} data-device-id="{{ device_id }}"{% endif %}>
+  <header class="site-header">
+    <div class="wrap header-row">
+      <a class="brand" href="{{ '/dashboard' if user else '/login' }}">Kantoor CO₂</a>
+      {% if user %}
+        <nav aria-label="Hoofdnavigatie">
+          <a href="/dashboard"{% if page == 'dashboard' %} aria-current="page"{% endif %}>Dashboard</a>
+          {% if user.role == 'ADMIN' %}
+            <a href="/admin/devices"{% if page == 'admin' %} aria-current="page"{% endif %}>Beheer</a>
+          {% endif %}
+          <button type="button" class="quiet" id="logout">Uitloggen</button>
+        </nav>
+      {% endif %}
+    </div>
+  </header>
   <main class="wrap{% if page == 'login' %} login-wrap{% endif %}">
     {% block content %}{% endblock %}
   </main>
