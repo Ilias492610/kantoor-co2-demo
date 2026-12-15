@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Inloggen - Kantoor CO₂{% endblock %}
+{% block content %}
+  <section class="panel">
+    <h1>Inloggen</h1>
+    <form id="login-form" method="post">
+      <label>E-mailadres
+        <input name="email" type="email" required autocomplete="username" maxlength="254">
+      </label>
+      <label>Wachtwoord
+        <input name="password" type="password" required autocomplete="current-password" maxlength="128">
+      </label>
+      <button>Inloggen</button>
+    </form>
+  </section>
+{% endblock %}
