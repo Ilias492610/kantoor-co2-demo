@@ -77,3 +77,9 @@ main { padding: 24px 0 40px; }
 .badge.stale, .badge.sensor-error { background: #fffae4; color: #634b08; border-color: #e5d6a5; }
 .badge.simulation { background: #eaf3fb; color: #194e7d; border-color: #b6cde3; }
 .error { padding: 10px; margin-bottom: 14px; }
+
+#history-device { max-width: 260px; margin-bottom: 12px; }
+.table-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { padding: 8px 10px; border-bottom: 1px solid #dfe3e7; text-align: left; white-space: nowrap; }
+th { background: #edf0f3; }
