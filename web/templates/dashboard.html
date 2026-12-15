@@ -23,4 +23,24 @@
       <a>Grens aanpassen</a>
     </article>
   </template>
+
+  <section id="history" class="panel" hidden>
+    <h2>Recente metingen</h2>
+    <label for="history-device">Meter</label>
+    <select id="history-device"></select>
+    <p id="history-message" class="muted" role="status"></p>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Ontvangen</th>
+            <th scope="col">CO₂ (ppm)</th>
+            <th scope="col">Temperatuur (°C)</th>
+            <th scope="col">Bron</th>
+          </tr>
+        </thead>
+        <tbody id="history-rows"></tbody>
+      </table>
+    </div>
+  </section>
 {% endblock %}
