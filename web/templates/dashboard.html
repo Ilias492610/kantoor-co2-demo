@@ -4,4 +4,14 @@
   <h1>Dashboard</h1>
   <p id="dashboard-status" class="muted" role="status">Meters laden...</p>
   <div id="devices" class="device-grid"></div>
+
+  <template id="device-card">
+    <article class="panel device-card">
+      <h2></h2>
+      <dl class="values">
+        <div><dt>CO₂ (ppm)</dt><dd data-co2>-</dd></div>
+        <div><dt>Temperatuur (°C)</dt><dd data-temperature>-</dd></div>
+      </dl>
+    </article>
+  </template>
 {% endblock %}
