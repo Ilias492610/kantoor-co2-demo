@@ -39,6 +39,7 @@ p:empty { display: none; }
 .brand { color: inherit; font-size: 18px; font-weight: bold; text-decoration: none; }
 nav a[aria-current="page"] { color: inherit; font-weight: bold; }
 main { padding: 24px 0 40px; }
+.login-wrap { max-width: 380px; }
 .muted { color: #505a65; font-size: 14px; }
 
 .panel {
@@ -77,6 +78,24 @@ main { padding: 24px 0 40px; }
 .badge.stale, .badge.sensor-error { background: #fffae4; color: #634b08; border-color: #e5d6a5; }
 .badge.simulation { background: #eaf3fb; color: #194e7d; border-color: #b6cde3; }
 .error { padding: 10px; margin-bottom: 14px; }
+
+form label { display: block; margin-bottom: 12px; }
+button, input, select { font: inherit; }
+
+input, select, button {
+  border: 1px solid #9faab5;
+  border-radius: 3px;
+  background: white;
+  color: inherit;
+  padding: 6px 9px;
+}
+
+input, select { display: block; width: 100%; margin-top: 4px; }
+button { background: #14528e; border-color: #14528e; color: white; cursor: pointer; }
+button:hover { background: #103c67; }
+button.quiet { color: inherit; background: white; border-color: #9faab5; }
+button.quiet:hover { background: #edf0f3; }
+button:disabled, input:disabled, select:disabled { opacity: 0.6; cursor: not-allowed; }
 
 #history-device { max-width: 260px; margin-bottom: 12px; }
 .table-wrap { overflow-x: auto; }
