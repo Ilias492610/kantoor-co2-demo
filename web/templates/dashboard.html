@@ -7,11 +7,20 @@
 
   <template id="device-card">
     <article class="panel device-card">
-      <h2></h2>
+      <div class="card-top">
+        <h2></h2>
+        <div class="tags">
+          <span class="badge"></span>
+          <span class="badge simulation" hidden>Simulatie</span>
+        </div>
+      </div>
       <dl class="values">
         <div><dt>CO₂ (ppm)</dt><dd data-co2>-</dd></div>
         <div><dt>Temperatuur (°C)</dt><dd data-temperature>-</dd></div>
       </dl>
+      <p class="muted" data-received></p>
+      <p class="muted" data-limit></p>
+      <a>Grens aanpassen</a>
     </article>
   </template>
 {% endblock %}
