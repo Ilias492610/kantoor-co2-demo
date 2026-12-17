@@ -8,6 +8,25 @@
       <p id="admin-status" class="muted" role="status">Meters laden...</p>
       <div id="admin-devices"></div>
     </section>
+    <section class="panel">
+      <h2>Account aanmaken</h2>
+      <form id="account-form" method="post">
+        <label>E-mailadres
+          <input name="email" type="email" required maxlength="254" autocomplete="off">
+        </label>
+        <label>Wachtwoord
+          <input name="password" type="password" required minlength="12" maxlength="128" autocomplete="new-password">
+        </label>
+        <label>Rol
+          <select name="role">
+            <option value="USER">Medewerker</option>
+            <option value="ADMIN">Beheerder</option>
+          </select>
+        </label>
+        <button>Account aanmaken</button>
+      </form>
+      <p id="account-status" role="status"></p>
+    </section>
   </div>
 
   <template id="admin-device">
