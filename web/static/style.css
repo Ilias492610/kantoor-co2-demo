@@ -27,7 +27,7 @@ p:empty { display: none; }
   border-bottom: 1px solid #ccd3da;
 }
 
-.header-row, nav, .card-top, .tags {
+.header-row, nav, .card-top, .tags, .actions {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -40,6 +40,7 @@ p:empty { display: none; }
 nav a[aria-current="page"] { color: inherit; font-weight: bold; }
 main { padding: 24px 0 40px; }
 .login-wrap { max-width: 380px; }
+.compact { max-width: 480px; }
 .muted { color: #505a65; font-size: 14px; }
 
 .panel {
@@ -96,6 +97,7 @@ button:hover { background: #103c67; }
 button.quiet { color: inherit; background: white; border-color: #9faab5; }
 button.quiet:hover { background: #edf0f3; }
 button:disabled, input:disabled, select:disabled { opacity: 0.6; cursor: not-allowed; }
+[role="status"]:not(:empty) { margin-top: 8px; }
 
 #history-device { max-width: 260px; margin-bottom: 12px; }
 .table-wrap { overflow-x: auto; }

@@ -3,14 +3,18 @@
 {% block content %}
   <p><a href="/dashboard">Terug naar dashboard</a></p>
   <h1>CO₂-grens aanpassen</h1>
-  <section class="panel">
+  <section class="panel compact">
     <h2 id="settings-device">Meter</h2>
     <p>Je krijgt een waarschuwing zodra een actuele meting boven deze grens komt.</p>
     <form id="settings-form" method="post">
       <label>CO₂-grens (ppm)
-        <input name="limit" type="number" min="400" max="2000" step="1" required>
+        <input name="limit" type="number" min="400" max="2000" step="1" required disabled>
       </label>
-      <button>Opslaan</button>
+      <div class="actions">
+        <button disabled>Opslaan</button>
+        <button type="button" class="quiet" id="reload-settings">Instelling ophalen</button>
+      </div>
     </form>
+    <p id="settings-status" role="status"></p>
   </section>
 {% endblock %}
