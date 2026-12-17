@@ -9,4 +9,16 @@
       <div id="admin-devices"></div>
     </section>
   </div>
+
+  <template id="admin-device">
+    <form class="admin-device">
+      <h3></h3>
+      <p class="muted" data-contact></p>
+      <label>Naam <input name="name" required maxlength="64"></label>
+      <label>Eigenaar <select name="owner_id" required></select></label>
+      <label class="check"><input name="enabled" type="checkbox"> Meter ingeschakeld</label>
+      <button>Opslaan</button>
+      <p class="muted" role="status"></p>
+    </form>
+  </template>
 {% endblock %}
