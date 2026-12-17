@@ -51,7 +51,7 @@ main { padding: 24px 0 40px; }
   margin-bottom: 16px;
 }
 
-.device-grid {
+.device-grid, .admin-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
   gap: 16px;
@@ -97,6 +97,7 @@ button:hover { background: #103c67; }
 button.quiet { color: inherit; background: white; border-color: #9faab5; }
 button.quiet:hover { background: #edf0f3; }
 button:disabled, input:disabled, select:disabled { opacity: 0.6; cursor: not-allowed; }
+.check input { display: inline-block; width: auto; margin: 0; }
 [role="status"]:not(:empty) { margin-top: 8px; }
 
 #history-device { max-width: 260px; margin-bottom: 12px; }
@@ -104,3 +105,5 @@ button:disabled, input:disabled, select:disabled { opacity: 0.6; cursor: not-all
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th, td { padding: 8px 10px; border-bottom: 1px solid #dfe3e7; text-align: left; white-space: nowrap; }
 th { background: #edf0f3; }
+
+.admin-device + .admin-device { border-top: 1px solid #dfe3e7; padding-top: 14px; margin-top: 14px; }
