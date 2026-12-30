@@ -63,3 +63,34 @@ function bindForm(form, onSubmit, onError = error => setError(error.message)) {
     }
   });
 }
+
+const stateLabels = {
+  disabled: 'Uitgeschakeld',
+  'sensor-error': 'Sensorfout',
+  waiting: 'Wacht op eerste meting',
+  stale: 'Verouderd',
+  warning: 'Tijd om te verluchten',
+  live: 'Actueel'
+};
+
+function makeCard(id) {
+  const card = byId('device-card').content.firstElementChild.cloneNode(true);
+  card.querySelector('a').href = '/devices/' + encodeURIComponent(id) + '/settings';
+  return card;
+}
+
+function updateCard(card, device) {
+  const state = readingState(device);
+  const last = device.last_measurement;
+  const badge = card.querySelector('.badge');
+  card.querySelector('h2').textContent = device.name;
+  badge.textContent = stateLabels[state];
+  badge.className = 'badge ' + state;
+  card.querySelector('.simulation').hidden = !device.simulated && !last?.simulated;
+  card.querySelector('[data-co2]').textContent = last ? numberFormat.format(last.co2_ppm) : '-';
+  card.querySelector('[data-temperature]').textContent = last ? numberFormat.format(last.temp_c) : '-';
+  const received = last ? 'Laatste meting op ' + dateLabel(last.received_at) : 'Nog geen meting ontvangen';
+  const fault = state === 'stale' && device.last_sensor_status === 'error';
+  card.querySelector('[data-received]').textContent = received + (fault ? '. De sensor gaf laatst een fout.' : '');
+  card.querySelector('[data-limit]').textContent = 'CO₂-grens ' + numberFormat.format(device.co2_limit_ppm) + ' ppm';
+}
