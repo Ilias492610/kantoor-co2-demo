@@ -176,3 +176,57 @@ function startDashboard() {
   setInterval(refresh, 5000);
   refresh();
 }
+
+function startSettings() {
+  const id = document.body.dataset.deviceId;
+  const form = byId('settings-form');
+  const save = form.querySelector('button');
+  const limit = form.elements.limit;
+  const reload = byId('reload-settings');
+  let version;
+
+  async function load() {
+    save.disabled = true;
+    limit.disabled = true;
+    reload.disabled = true;
+    setError();
+    byId('settings-status').textContent = '';
+    try {
+      const {items} = await api('/devices');
+      const device = items.find(item => item.id === id);
+      if (!device) throw new Error('Deze meter is niet beschikbaar.');
+      byId('settings-device').textContent = device.name;
+      limit.value = device.co2_limit_ppm;
+      version = device.config_version;
+      limit.disabled = false;
+      save.disabled = false;
+    } catch (error) {
+      setError(error.message);
+    } finally {
+      reload.disabled = false;
+    }
+  }
+
+  bindForm(form, async fields => {
+    byId('settings-status').textContent = '';
+    reload.disabled = true;
+    limit.disabled = true;
+    try {
+      const result = await api('/devices/' + encodeURIComponent(id) + '/config', 'PATCH', {
+        version, co2_limit_ppm: Number(fields.get('limit'))
+      });
+      version = result.config_version;
+      byId('settings-status').textContent = 'Nieuwe grens opgeslagen.';
+    } finally {
+      limit.disabled = false;
+      reload.disabled = false;
+    }
+  }, error => {
+    setError(error.code === 'CONFIG_CONFLICT'
+      ? 'Deze instelling is gewijzigd. Haal de laatste instelling op en probeer opnieuw.'
+      : error.message);
+  });
+
+  reload.addEventListener('click', load);
+  load();
+}
