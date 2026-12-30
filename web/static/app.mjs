@@ -94,3 +94,85 @@ function updateCard(card, device) {
   card.querySelector('[data-received]').textContent = received + (fault ? '. De sensor gaf laatst een fout.' : '');
   card.querySelector('[data-limit]').textContent = 'CO₂-grens ' + numberFormat.format(device.co2_limit_ppm) + ' ppm';
 }
+
+function startDashboard() {
+  const cards = new Map();
+  const panel = byId('history');
+  const historySelect = byId('history-device');
+  const historyRows = byId('history-rows');
+  let optionsKey = '';
+  let historyRequest = 0;
+  let polling = false;
+
+  async function loadHistory(clear = false) {
+    const id = historySelect.value;
+    const request = ++historyRequest;
+    if (clear || !id) historyRows.replaceChildren();
+    if (!id) return;
+    try {
+      const data = await api('/devices/' + encodeURIComponent(id) + '/measurements?limit=20');
+      if (request !== historyRequest) return;
+      const rows = data.items.map(reading => {
+        const row = element('tr');
+        for (const value of [dateLabel(reading.received_at), numberFormat.format(reading.co2_ppm) + ' ppm',
+          numberFormat.format(reading.temp_c) + ' °C', reading.simulated ? 'Simulatie' : 'Sensor']) {
+          row.append(element('td', value));
+        }
+        return row;
+      });
+      historyRows.replaceChildren(...rows);
+      byId('history-message').textContent = rows.length ? '' : 'Geen metingen in de afgelopen 24 uur.';
+    } catch {
+      if (request !== historyRequest) return;
+      byId('history-message').textContent = 'Metingen konden niet opnieuw worden opgehaald.';
+    }
+  }
+
+  async function refresh() {
+    if (polling || document.hidden) return;
+    polling = true;
+    try {
+      const {items} = await api('/devices');
+      byId('dashboard-status').textContent = items.length ? '' : 'Er zijn geen meters aan je account toegewezen.';
+      const ids = new Set(items.map(device => device.id));
+      for (const [id, card] of cards) {
+        if (!ids.has(id)) {
+          card.remove();
+          cards.delete(id);
+        }
+      }
+      for (const device of items) {
+        if (!cards.has(device.id)) {
+          const card = makeCard(device.id);
+          byId('devices').append(card);
+          cards.set(device.id, card);
+        }
+        updateCard(cards.get(device.id), device);
+      }
+      const nextOptions = JSON.stringify(items.map(device => [device.id, device.name]));
+      const selection = historySelect.value;
+      if (optionsKey !== nextOptions) {
+        historySelect.replaceChildren(...items.map(device => new Option(device.name, device.id)));
+        if (ids.has(selection)) historySelect.value = selection;
+        optionsKey = nextOptions;
+      }
+      panel.hidden = !items.length;
+      await loadHistory(selection !== historySelect.value);
+    } catch {
+      byId('dashboard-status').textContent = 'Verbinding verbroken. De getoonde waarden zijn de laatst opgehaalde waarden.';
+      byId('history-message').textContent = 'Overzicht tijdelijk niet bijgewerkt.';
+      for (const card of cards.values()) {
+        const badge = card.querySelector('.badge');
+        badge.textContent = 'Verbinding verbroken';
+        badge.className = 'badge stale';
+      }
+    } finally {
+      polling = false;
+    }
+  }
+
+  historySelect.addEventListener('change', () => loadHistory(true));
+  document.addEventListener('visibilitychange', refresh);
+  setInterval(refresh, 5000);
+  refresh();
+}
