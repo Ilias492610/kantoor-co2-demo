@@ -111,3 +111,16 @@ def visible_devices(conn, user, now, simulation_id):
     condition, params = ("", ()) if admin else (" WHERE d.owner_id = ?", (user["id"],))
     selected = conn.execute(_DEVICE_QUERY + condition + " ORDER BY d.name, d.id LIMIT 500", params)
     return [device_summary(conn, row, now, simulation_id, admin) for row in selected]
+
+
+def measurement_history(conn, device_id, start, end, limit, before_id):
+    sql = "SELECT id, boot_id, sequence, measured_at, received_at, temp_c, co2_ppm, simulated FROM measurements " \
+          "WHERE device_id = ? AND received_at >= ? AND received_at <= ?"
+    params = [device_id, db.utc_text(start), db.utc_text(end)]
+    if before_id is not None:
+        sql += " AND id < ?"
+        params.append(before_id)
+    params.append(limit + 1)
+    rows = conn.execute(sql + " ORDER BY id DESC LIMIT ?", params).fetchall()
+    items = [dict(row, simulated=bool(row["simulated"])) for row in rows[:limit]]
+    return {"items": items, "next_before_id": items[-1]["id"] if len(rows) > limit else None}
