@@ -70,3 +70,21 @@ def read_session(conn, sid, now):
         "FROM sessions s LEFT JOIN users u ON u.id = s.user_id WHERE s.id_hash = ? AND s.expires_at > ?",
         (token_hash(sid), utc_text(now)),
     ).fetchone()
+
+
+def good_csrf(session, cookie, header, origin, expected_origin):
+    return (
+        origin == expected_origin and is_secret(cookie) and is_secret(header) and
+        compare_digest(cookie, header) and compare_digest(token_hash(header), session["csrf_hash"])
+    )
+
+
+def set_session_cookies(response, sid, csrf, age):
+    common = {"max_age": age, "path": "/", "secure": True, "samesite": "lax"}
+    response.set_cookie("sid", sid, httponly=True, **common)
+    response.set_cookie("csrf_token", csrf, **common)
+
+
+def clear_session_cookies(response):
+    response.delete_cookie("sid", secure=True, httponly=True, samesite="lax")
+    response.delete_cookie("csrf_token", secure=True, samesite="lax")
