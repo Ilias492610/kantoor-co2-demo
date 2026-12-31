@@ -230,3 +230,79 @@ function startSettings() {
   reload.addEventListener('click', load);
   load();
 }
+
+function updateDeviceForm(form, device) {
+  form.querySelector('h3').textContent = device.name;
+  form.elements.name.value = device.name;
+  form.elements.owner_id.value = device.owner_id;
+  form.elements.enabled.checked = device.enabled;
+
+  const system = device.system;
+  const contact = system?.last_contact_at ? dateLabel(system.last_contact_at) : 'nog geen';
+  const count = system?.measurement_count;
+  const fault = {READ_FAILED: 'sensor kon niet worden gelezen', OUT_OF_RANGE: 'meting buiten bereik'}[system?.last_sensor_error];
+  form.querySelector('[data-contact]').textContent = 'Laatste contact ' + contact +
+    (Number.isInteger(count) ? ' · ' + count + ' opgeslagen metingen' : '') +
+    (fault ? ' · Laatste fout: ' + fault : '');
+}
+
+function makeDeviceForm(device, users) {
+  const form = byId('admin-device').content.firstElementChild.cloneNode(true);
+  const fields = form.elements;
+  const feedback = form.querySelector('[role="status"]');
+  for (const user of users) {
+    fields.owner_id.add(new Option(user.email, user.id));
+  }
+  let saved = device;
+  updateDeviceForm(form, saved);
+
+  bindForm(form, async data => {
+    const edits = {};
+    const name = data.get('name').trim();
+    const owner = data.get('owner_id');
+    const enabled = data.has('enabled');
+    if (name !== saved.name) edits.name = name;
+    if (owner !== saved.owner_id) edits.owner_id = owner;
+    if (enabled !== saved.enabled) edits.enabled = enabled;
+    if (!Object.keys(edits).length) {
+      feedback.textContent = 'Er zijn geen wijzigingen.';
+      return;
+    }
+    feedback.textContent = '';
+    const inputs = [fields.name, fields.owner_id, fields.enabled];
+    inputs.forEach(input => { input.disabled = true; });
+    try {
+      saved = await api('/admin/devices/' + encodeURIComponent(device.id), 'PATCH', edits);
+      updateDeviceForm(form, saved);
+      feedback.textContent = 'Wijziging opgeslagen.';
+    } finally {
+      inputs.forEach(input => { input.disabled = false; });
+    }
+  });
+  return form;
+}
+
+async function startAdmin() {
+  const status = byId('admin-status');
+  const deviceList = byId('admin-devices');
+
+  bindForm(byId('account-form'), async (fields, form) => {
+    const feedback = byId('account-status');
+    feedback.textContent = '';
+    const user = await api('/admin/users', 'POST', Object.fromEntries(fields));
+    for (const select of deviceList.querySelectorAll('select[name="owner_id"]')) {
+      select.add(new Option(user.email, user.id));
+    }
+    form.reset();
+    feedback.textContent = 'Account aangemaakt.';
+  });
+
+  try {
+    const [devices, users] = await Promise.all([api('/devices'), api('/admin/users')]);
+    status.textContent = devices.items.length ? '' : 'Nog geen meters ingesteld.';
+    deviceList.replaceChildren(...devices.items.map(device => makeDeviceForm(device, users.items)));
+  } catch (error) {
+    status.textContent = 'Meters en accounts konden niet worden opgehaald.';
+    setError(error.message);
+  }
+}
