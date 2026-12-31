@@ -37,3 +37,16 @@ def user_by_email(conn, email):
         "SELECT * FROM users WHERE email = ?",
         (email.strip().lower(),),
     ).fetchone()
+
+
+def public_user(row):
+    return {key: row[key] for key in ("id", "email", "role")} | {"active": bool(row["active"])}
+
+
+def create_user(conn, data, encoded_password):
+    user = {"id": str(uuid4()), "email": data.email, "role": data.role, "active": True}
+    conn.execute(
+        "INSERT INTO users VALUES (?, ?, ?, ?, 1)",
+        (user["id"], user["email"], encoded_password, user["role"]),
+    )
+    return user
