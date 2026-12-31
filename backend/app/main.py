@@ -183,6 +183,24 @@ def create_app(settings: Settings | None = None):
             reject(422, "VALIDATION_ERROR")
         return services.measurement_history(conn, str(device_id), start, end, limit, before_id)
 
+    @app.patch("/api/v1/devices/{device_id}/config")
+    def update_config(device_id: UUID4, data: DeviceConfigUpdate, request: Request, conn: Db):
+        now = utc_now()
+        user = require_user(request, conn, now, mutation=True)
+        device_id = str(device_id)
+        with db.write(conn):
+            visible_or_404(conn, user, device_id)
+            written = conn.execute(
+                "UPDATE configurations SET version = version + 1, co2_limit_ppm = ?, updated_at = ? "
+                "WHERE device_id = ? AND version = ?",
+                (data.co2_limit_ppm, db.utc_text(now), device_id, data.version),
+            )
+            if written.rowcount != 1:
+                reject(409, "CONFIG_CONFLICT")
+            services.audit(conn, user["id"], "config_updated", now, request.state.request_id, device_id=device_id,
+                           details={"version": data.version + 1, "co2_limit_ppm": data.co2_limit_ppm})
+        return {"config_version": data.version + 1, "co2_limit_ppm": data.co2_limit_ppm}
+
     app.include_router(device_api.router)
     return app
 
