@@ -56,3 +56,58 @@ def save_measurement(conn, device_id, payload, now, request_id):
         audit(conn, device_id, "measurement_accepted", now, request_id, device_id=device_id,
               details={"simulated": payload["simulated"]})
         return 201, {"accepted": True, "duplicate": False, "measurement_id": row.lastrowid, "request_id": request_id}
+
+
+def owned_device(conn, user, device_id):
+    if user["role"] == "ADMIN":
+        return conn.execute(_DEVICE_QUERY + " WHERE d.id = ?", (device_id,)).fetchone()
+    return conn.execute(_DEVICE_QUERY + " WHERE d.id = ? AND d.owner_id = ?", (device_id, user["id"])).fetchone()
+
+
+def device_summary(conn, row, now: datetime, simulation_id, admin: bool):
+    device = dict(row)
+    device_id = device["id"]
+    latest = conn.execute(
+        "SELECT temp_c, co2_ppm, received_at, simulated FROM measurements WHERE device_id = ? ORDER BY id DESC LIMIT 1",
+        (device_id,),
+    ).fetchone()
+    contact = conn.execute(
+        "SELECT event_type, at, details FROM audit_events WHERE device_id = ? "
+        "AND event_type IN ('sensor_error', 'measurement_accepted') ORDER BY id DESC LIMIT 1",
+        (device_id,),
+    ).fetchone()
+    status = "unknown" if contact is None else ("error" if contact["event_type"] == "sensor_error" else "ok")
+    reading = dict(latest, simulated=bool(latest["simulated"])) if latest else None
+    fresh = bool(latest and latest["received_at"] > db.utc_text(now - timedelta(seconds=30)))
+    if not device["enabled"]:
+        warning = False
+    elif status == "ok" and fresh:
+        warning = latest["co2_ppm"] > device["co2_limit_ppm"]
+    else:
+        warning = None
+    result = {
+        **device, "enabled": bool(device["enabled"]), "last_sensor_status": status,
+        "last_received_at": latest["received_at"] if latest else None, "warning": warning,
+        "last_sensor_at": contact["at"] if contact else None,
+        "simulated": device_id == simulation_id, "last_measurement": reading,
+    }
+    if admin:
+        last_contact = conn.execute(
+            "SELECT at FROM audit_events WHERE device_id = ? "
+            "AND event_type IN ('device_contact','sensor_error','measurement_accepted') ORDER BY id DESC LIMIT 1",
+            (device_id,),
+        ).fetchone()
+        count = conn.execute("SELECT COUNT(*) FROM measurements WHERE device_id = ?", (device_id,)).fetchone()[0]
+        result["system"] = {
+            "last_contact_at": last_contact["at"] if last_contact else None,
+            "measurement_count": count,
+            "last_sensor_error": json.loads(contact["details"]).get("sensor_error") if status == "error" else None,
+        }
+    return result
+
+
+def visible_devices(conn, user, now, simulation_id):
+    admin = user["role"] == "ADMIN"
+    condition, params = ("", ()) if admin else (" WHERE d.owner_id = ?", (user["id"],))
+    selected = conn.execute(_DEVICE_QUERY + condition + " ORDER BY d.name, d.id LIMIT 500", params)
+    return [device_summary(conn, row, now, simulation_id, admin) for row in selected]
