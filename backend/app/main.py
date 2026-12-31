@@ -159,6 +159,30 @@ def create_app(settings: Settings | None = None):
         accounts.clear_session_cookies(response)
         return response
 
+    @app.get("/api/v1/devices")
+    def devices(request: Request, conn: Db):
+        now = utc_now()
+        user = require_user(request, conn, now)
+        return {"items": services.visible_devices(conn, user, now, settings.simulation_id)}
+
+    @app.get("/api/v1/devices/{device_id}/measurements")
+    def history(request: Request, conn: Db, device_id: UUID4,
+                from_at: Annotated[str | None, Query(alias="from")] = None,
+                to_at: Annotated[str | None, Query(alias="to")] = None,
+                limit: Annotated[int, Query(ge=1, le=500)] = 100,
+                before_id: Annotated[int | None, Query(ge=1, le=9223372036854775807)] = None):
+        now = utc_now()
+        user = require_user(request, conn, now)
+        visible_or_404(conn, user, str(device_id))
+        try:
+            end = parse_utc(to_at) if to_at is not None else now
+            start = parse_utc(from_at) if from_at is not None else end - timedelta(days=1)
+        except (ValueError, OverflowError):
+            reject(422, "VALIDATION_ERROR")
+        if not timedelta(0) < end - start <= timedelta(days=31):
+            reject(422, "VALIDATION_ERROR")
+        return services.measurement_history(conn, str(device_id), start, end, limit, before_id)
+
     app.include_router(device_api.router)
     return app
 
