@@ -306,3 +306,28 @@ async function startAdmin() {
     setError(error.message);
   }
 }
+
+byId('logout')?.addEventListener('click', async event => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  try {
+    await api('/auth/logout', 'POST', {});
+    location.assign('/login');
+  } catch (error) {
+    setError(error.message);
+    button.disabled = false;
+  }
+});
+
+switch (document.body.dataset.page) {
+  case 'login':
+    bindForm(byId('login-form'), async (fields, form) => {
+      try {
+        await api('/auth/login', 'POST', Object.fromEntries(fields));
+        location.assign('/dashboard');
+      } finally {
+        form.elements.password.value = '';
+      }
+    });
+    break;
+}

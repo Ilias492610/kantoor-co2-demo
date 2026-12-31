@@ -117,6 +117,48 @@ def create_app(settings: Settings | None = None):
             reject(403, "FORBIDDEN")
         return template(request, "admin_devices.html", "admin", accounts.public_user(session))
 
+    @app.post("/api/v1/auth/login")
+    def login(data: Login, request: Request, conn: Db):
+        now = utc_now()
+        prelogin = accounts.read_session(conn, request.cookies.get("sid"), now)
+        if not prelogin or prelogin["user_id"] is not None:
+            reject(401, "AUTH_REQUIRED")
+        require_csrf(request, prelogin)
+        client = request.client.host if request.client else "unknown"
+        retry = login_limit.take(client)
+        if retry:
+            reject(429, "RATE_LIMITED", {"Retry-After": str(retry)})
+        user = accounts.user_by_email(conn, data.email)
+        hash_value = user["password_hash"] if user and user["active"] else None
+        if not accounts.correct_password(hash_value, data.password):
+            reject(401, "INVALID_CREDENTIALS")
+        login_limit.forgive(client)
+
+        with db.write(conn):
+            used = conn.execute(
+                "DELETE FROM sessions WHERE id_hash = ? AND user_id IS NULL AND expires_at > ?",
+                (prelogin["id_hash"], db.utc_text(now)),
+            )
+            if used.rowcount != 1:
+                reject(401, "AUTH_REQUIRED")
+            sid, csrf = accounts.new_session(conn, user["id"], now, accounts.SESSION_AGE)
+            services.audit(conn, user["id"], "login", now, request.state.request_id)
+
+        response = JSONResponse({"user": accounts.public_user(user), "csrf_token": csrf})
+        accounts.set_session_cookies(response, sid, csrf, accounts.SESSION_AGE)
+        return response
+
+    @app.post("/api/v1/auth/logout", status_code=204)
+    def logout(data: ApiBody, request: Request, conn: Db):
+        now = utc_now()
+        user = require_user(request, conn, now, mutation=True)
+        with db.write(conn):
+            conn.execute("DELETE FROM sessions WHERE id_hash = ?", (user["id_hash"],))
+            services.audit(conn, user["id"], "logout", now, request.state.request_id)
+        response = Response(status_code=204)
+        accounts.clear_session_cookies(response)
+        return response
+
     app.include_router(device_api.router)
     return app
 
