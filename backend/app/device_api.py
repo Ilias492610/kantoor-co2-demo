@@ -40,3 +40,20 @@ def device_config(request: Request, conn: Db):
         "device_id": device["id"], "config_version": device["version"], "enabled": bool(device["enabled"]),
         "sample_interval_seconds": 10, "rights_ttl_seconds": 600,
     }
+
+
+@router.post("/measurements", status_code=201)
+def measurements(data: Measurement, request: Request, conn: Db):
+    device = require_device(request, conn)
+    settings = request.app.state.settings
+    is_simulator = settings.simulation_enabled and device["id"] == settings.simulation_id
+    if data.simulated != is_simulator:
+        reject(403, "FORBIDDEN")
+    status, body = services.save_measurement(
+        conn, device["id"], data.model_dump(mode="json"), utc_now(), request.state.request_id,
+    )
+    if status == 403:
+        reject(403, "DEVICE_DISABLED")
+    if status == 409:
+        reject(409, "SEQUENCE_CONFLICT")
+    return JSONResponse(body, status_code=status)
