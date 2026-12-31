@@ -48,3 +48,21 @@ class Measurement(ApiBody):
         elif self.temp_c is not None or self.co2_ppm is not None or self.sensor_error is None:
             raise ValueError("Een sensorfout bevat alleen de foutcode.")
         return self
+
+
+class Login(ApiBody):
+    email: Annotated[str, Field(min_length=1, max_length=254)]
+    password: Annotated[str, Field(min_length=1, max_length=128)]
+
+
+class UserCreate(Login):
+    password: Annotated[str, Field(min_length=12, max_length=128)]
+    role: Literal["USER", "ADMIN"]
+
+    @field_validator("email")
+    @classmethod
+    def clean_email(cls, value):
+        email = value.strip().lower()
+        if not _EMAIL.fullmatch(email):
+            raise ValueError("Vul een geldig e-mailadres in.")
+        return email
