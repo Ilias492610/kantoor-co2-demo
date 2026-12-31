@@ -17,3 +17,18 @@ CREATE TABLE configurations (
     version INTEGER NOT NULL CHECK (version >= 1),
     co2_limit_ppm INTEGER NOT NULL CHECK (co2_limit_ppm BETWEEN 400 AND 2000), updated_at TEXT NOT NULL
 );
+CREATE TABLE measurements (
+    id INTEGER PRIMARY KEY, device_id TEXT NOT NULL REFERENCES devices(id), boot_id TEXT NOT NULL,
+    sequence INTEGER NOT NULL CHECK (sequence BETWEEN 0 AND 2147483647), measured_at TEXT, received_at TEXT NOT NULL,
+    temp_c REAL NOT NULL CHECK (temp_c BETWEEN -40 AND 85),
+    co2_ppm INTEGER NOT NULL CHECK (co2_ppm BETWEEN 1 AND 40000),
+    simulated INTEGER NOT NULL CHECK (simulated IN (0,1)),
+    UNIQUE (device_id, boot_id, sequence)
+);
+CREATE INDEX measurement_received ON measurements(device_id, received_at, id);
+CREATE TABLE audit_events (
+    id INTEGER PRIMARY KEY, actor TEXT NOT NULL, device_id TEXT REFERENCES devices(id), event_type TEXT NOT NULL,
+    at TEXT NOT NULL, request_id TEXT NOT NULL, details TEXT NOT NULL
+);
+CREATE INDEX audit_device ON audit_events(device_id, at);
+CREATE INDEX audit_device_type ON audit_events(device_id, event_type, id);
