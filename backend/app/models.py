@@ -66,3 +66,25 @@ class UserCreate(Login):
         if not _EMAIL.fullmatch(email):
             raise ValueError("Vul een geldig e-mailadres in.")
         return email
+
+
+class DeviceConfigUpdate(ApiBody):
+    version: Version
+    co2_limit_ppm: Threshold
+
+
+class DeviceAdminUpdate(ApiBody):
+    enabled: StrictBool | None = None
+    owner_id: UUID4 | None = None
+    name: Annotated[str, Field(min_length=1, max_length=64)] | None = None
+
+    @field_validator("name", mode="before")
+    @classmethod
+    def trim_name(cls, value):
+        return value.strip() if isinstance(value, str) else value
+
+    @model_validator(mode="after")
+    def has_change(self):
+        if not self.model_fields_set or any(getattr(self, name) is None for name in self.model_fields_set):
+            raise ValueError("Geef minstens één geldige wijziging op.")
+        return self
