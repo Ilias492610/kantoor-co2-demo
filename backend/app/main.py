@@ -201,6 +201,52 @@ def create_app(settings: Settings | None = None):
                            details={"version": data.version + 1, "co2_limit_ppm": data.co2_limit_ppm})
         return {"config_version": data.version + 1, "co2_limit_ppm": data.co2_limit_ppm}
 
+    @app.patch("/api/v1/admin/devices/{device_id}")
+    def update_device(device_id: UUID4, data: DeviceAdminUpdate, request: Request, conn: Db):
+        now = utc_now()
+        user = require_user(request, conn, now, mutation=True, admin=True)
+        device_id = str(device_id)
+        with db.write(conn):
+            current = visible_or_404(conn, user, device_id)
+            enabled = current["enabled"] if data.enabled is None else int(data.enabled)
+            owner_id = str(data.owner_id) if data.owner_id else current["owner_id"]
+            name = data.name if data.name is not None else current["name"]
+            if data.owner_id and conn.execute(
+                "SELECT 1 FROM users WHERE id = ? AND active = 1", (owner_id,),
+            ).fetchone() is None:
+                reject(422, "VALIDATION_ERROR")
+            conn.execute(
+                "UPDATE devices SET enabled = ?, owner_id = ?, name = ? WHERE id = ?",
+                (enabled, owner_id, name, device_id),
+            )
+            conn.execute(
+                "UPDATE configurations SET version = version + 1, updated_at = ? WHERE device_id = ?",
+                (db.utc_text(now), device_id),
+            )
+            services.audit(conn, user["id"], "device_updated", now, request.state.request_id, device_id=device_id,
+                           details={"enabled": bool(enabled)})
+            updated = visible_or_404(conn, user, device_id)
+            return services.device_summary(conn, updated, now, settings.simulation_id, admin=True)
+
+    @app.get("/api/v1/admin/users")
+    def list_users(request: Request, conn: Db):
+        require_user(request, conn, utc_now(), admin=True)
+        users = conn.execute("SELECT id, email, role, active FROM users WHERE active = 1 ORDER BY email LIMIT 500")
+        return {"items": [accounts.public_user(user) for user in users]}
+
+    @app.post("/api/v1/admin/users", status_code=201)
+    def add_user(data: UserCreate, request: Request, conn: Db):
+        now = utc_now()
+        user = require_user(request, conn, now, mutation=True, admin=True)
+        encoded = accounts.password_hash(data.password)
+        with db.write(conn):
+            if accounts.user_by_email(conn, data.email):
+                reject(409, "EMAIL_EXISTS")
+            created = accounts.create_user(conn, data, encoded)
+            services.audit(conn, user["id"], "user_created", now, request.state.request_id,
+                           details={"user_id": created["id"], "role": created["role"]})
+        return created
+
     app.include_router(device_api.router)
     return app
 

@@ -330,4 +330,7 @@ switch (document.body.dataset.page) {
       }
     });
     break;
+  case 'dashboard': startDashboard(); break;
+  case 'settings': startSettings(); break;
+  case 'admin': startAdmin(); break;
 }
