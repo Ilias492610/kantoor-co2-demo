@@ -41,6 +41,82 @@ def create_app(settings: Settings | None = None):
     app.add_exception_handler(HTTPException, http_error)
     app.mount("/static", StaticFiles(directory=_ROOT / "web" / "static", check_dir=False), name="static")
 
+    def optional_user(request, conn, now):
+        session = accounts.read_session(conn, request.cookies.get("sid"), now)
+        if session and session["user_id"] and session["active"]:
+            request.state.actor = session["user_id"]
+            return session
+        return None
+
+    def require_user(request, conn, now, *, mutation=False, admin=False):
+        session = optional_user(request, conn, now)
+        if not session:
+            reject(401, "AUTH_REQUIRED")
+        if admin and session["role"] != "ADMIN":
+            reject(403, "FORBIDDEN")
+        if mutation:
+            require_csrf(request, session)
+        return session
+
+    def require_csrf(request, session):
+        if not accounts.good_csrf(session, request.cookies.get("csrf_token"), request.headers.get("X-CSRF-Token"),
+                                  request.headers.get("Origin"), settings.origin):
+            reject(403, "CSRF_FAILED")
+
+    def visible_or_404(conn, user, device_id):
+        device = services.owned_device(conn, user, device_id)
+        if not device:
+            reject(404, "NOT_FOUND")
+        return device
+
+    def template(request, filename, page, user=None, **context):
+        return _TEMPLATES.TemplateResponse(
+            request=request, name=filename, context={"page": page, "user": user, **context},
+        )
+
+    @app.get("/", include_in_schema=False)
+    def home():
+        return RedirectResponse("/dashboard", status_code=303)
+
+    @app.get("/login", include_in_schema=False)
+    def login_page(request: Request, conn: Db):
+        now = utc_now()
+        if optional_user(request, conn, now):
+            return RedirectResponse("/dashboard", status_code=303)
+        with db.write(conn):
+            conn.execute("DELETE FROM sessions WHERE expires_at <= ?", (db.utc_text(now),))
+            previous = accounts.read_session(conn, request.cookies.get("sid"), now)
+            if previous and previous["user_id"] is None:
+                conn.execute("DELETE FROM sessions WHERE id_hash = ?", (previous["id_hash"],))
+            sid, csrf = accounts.new_session(conn, None, now, accounts.PRELOGIN_AGE)
+        response = template(request, "login.html", "login")
+        accounts.set_session_cookies(response, sid, csrf, accounts.PRELOGIN_AGE)
+        return response
+
+    @app.get("/dashboard", include_in_schema=False)
+    def dashboard_page(request: Request, conn: Db):
+        session = optional_user(request, conn, utc_now())
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        return template(request, "dashboard.html", "dashboard", accounts.public_user(session))
+
+    @app.get("/devices/{device_id}/settings", include_in_schema=False)
+    def settings_page(request: Request, conn: Db, device_id: UUID4):
+        session = optional_user(request, conn, utc_now())
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        visible_or_404(conn, session, str(device_id))
+        return template(request, "settings.html", "settings", accounts.public_user(session), device_id=str(device_id))
+
+    @app.get("/admin/devices", include_in_schema=False)
+    def admin_page(request: Request, conn: Db):
+        session = optional_user(request, conn, utc_now())
+        if not session:
+            return RedirectResponse("/login", status_code=303)
+        if session["role"] != "ADMIN":
+            reject(403, "FORBIDDEN")
+        return template(request, "admin_devices.html", "admin", accounts.public_user(session))
+
     app.include_router(device_api.router)
     return app
 
