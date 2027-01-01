@@ -64,3 +64,11 @@ Alle JSON-routes staan onder /api/v1. Het volledige schema is op de draaiende AP
 Een geslaagde configuratie bevat bijvoorbeeld enabled=true, sample_interval_seconds=10 en rights_ttl_seconds=600. Voor een grenswijziging kan de browser {"version":4,"co2_limit_ppm":1000} sturen. De versie beschermt tegen twee wijzigingen op dezelfde oude versie.
 
 Bij een ontbrekende sessie of verkeerde sleutel volgt 401. Onvoldoende rechten of een ongeldige CSRF-aanvraag geven 403. Een meter buiten de eigendom van een gebruiker geeft 404. Bij een verouderde versie of conflicterend volgnummer volgt 409. Ongeldige invoer geeft 422. Een aanvraag-ID helpt om een fout in de log terug te vinden.
+
+## Demo
+
+Volg de [installatie](../infra/README.md). Meld je aan en selecteer de meter. Vergelijk waarde en tijdstip, wijzig als eigenaar de grens en controleer de waarschuwing bij een nieuwe meting boven die grens. Gebruik een apart simulatietoestel om dit zonder sensor te demonstreren.
+
+### Tijdelijk offline
+
+Bij wifi-uitval blijft de meter lokaal meten zolang de laatst ontvangen toestemming nog geldig is. Die toestemming zit in RAM en vervalt na maximaal 600 seconden vanaf het laatste geslaagde antwoord. De meter houdt geen wachtrij van offline metingen bij. Na herstel vraagt hij eerst opnieuw toestemming en start hij een nieuwe meetcyclus. Na een stroomonderbreking moet hij opnieuw tijd en rechten krijgen. Een wijziging in de backend kan een meter tijdens wifi-uitval pas bereiken wanneer de verbinding terugkomt.
