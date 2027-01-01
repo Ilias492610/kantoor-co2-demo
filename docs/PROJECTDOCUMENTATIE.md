@@ -43,3 +43,24 @@ De API bewaart een hash van de toestelsleutel. Wifi-instellingen, sleutels en de
 | configurations | Eén configuratie per meter, met versie en CO₂-grens. |
 | measurements | Toestel-ID, opstart-ID, volgnummer, meet- en ontvangsttijd, temperatuur, CO₂ en aanduiding echt of simulatie. |
 | audit_events | Actie, actor, tijdstip, aanvraag-ID en details. Een gebeurtenis kan bij een meter horen. |
+
+## API en foutafhandeling
+
+Alle JSON-routes staan onder /api/v1. Het volledige schema is op de draaiende API beschikbaar onder /docs. Wijzigingen via het dashboard vereisen een sessie, het CSRF-token en dezelfde HTTPS-origin. De meter gebruikt de Authorization-header met ApiKey en zijn eigen geheime sleutel.
+
+| Methode en route | Toegang en resultaat |
+| --- | --- |
+| POST /auth/login | Tijdelijke sessie + CSRF. E-mail en wachtwoord. Geeft een account en een ingelogde sessie terug. |
+| POST /auth/logout | Sessie + CSRF. Lege JSON-body. Beëindigt de sessie en geeft 204. |
+| GET /device/config | Toestelsleutel. Geeft ID, versie, actiefstatus, meetinterval en geldigheidsduur terug. |
+| POST /device/measurements | Sleutel van actieve meter. Meetgegevens of sensorfout. Nieuwe meting geeft 201. |
+| GET /devices | Sessie. Geeft de meters en hun actuele status terug, volgens rol en eigenaar. |
+| GET /devices/{id}/measurements | Eigenaar of beheerder. Optioneel from, to, limit en before_id. Geeft metingen in pagina’s terug. |
+| PATCH /devices/{id}/config | Eigenaar of beheerder + CSRF. Vereist version en co2_limit_ppm. Geeft nieuwe versie en grens terug. |
+| PATCH /admin/devices/{id} | Beheerder + CSRF. Wijzigt name, owner_id of enabled. Geeft de bijgewerkte meter terug. |
+| GET /admin/users | Beheerder. Haalt actieve gebruikers op. |
+| POST /admin/users | Beheerder + CSRF. Vereist email, password en role. Geeft het nieuwe account terug met 201. |
+
+Een geslaagde configuratie bevat bijvoorbeeld enabled=true, sample_interval_seconds=10 en rights_ttl_seconds=600. Voor een grenswijziging kan de browser {"version":4,"co2_limit_ppm":1000} sturen. De versie beschermt tegen twee wijzigingen op dezelfde oude versie.
+
+Bij een ontbrekende sessie of verkeerde sleutel volgt 401. Onvoldoende rechten of een ongeldige CSRF-aanvraag geven 403. Een meter buiten de eigendom van een gebruiker geeft 404. Bij een verouderde versie of conflicterend volgnummer volgt 409. Ongeldige invoer geeft 422. Een aanvraag-ID helpt om een fout in de log terug te vinden.
