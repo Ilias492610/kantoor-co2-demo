@@ -72,3 +72,11 @@ Volg de [installatie](../infra/README.md). Meld je aan en selecteer de meter. Ve
 ### Tijdelijk offline
 
 Bij wifi-uitval blijft de meter lokaal meten zolang de laatst ontvangen toestemming nog geldig is. Die toestemming zit in RAM en vervalt na maximaal 600 seconden vanaf het laatste geslaagde antwoord. De meter houdt geen wachtrij van offline metingen bij. Na herstel vraagt hij eerst opnieuw toestemming en start hij een nieuwe meetcyclus. Na een stroomonderbreking moet hij opnieuw tijd en rechten krijgen. Een wijziging in de backend kan een meter tijdens wifi-uitval pas bereiken wanneer de verbinding terugkomt.
+
+## Eindcontroles
+
+Geteste codeversie f31b608. Alleen dit verslag verandert na de controles.
+
+- De Python-tests controleren de backend en de HTTP-routes. De JavaScript-tests controleren de dashboardstatus. De browserproef gebruikt een tijdelijke database op loopback.
+- De simulator verstuurde een gesimuleerde meting via lokaal HTTPS met certificaatcontrole. De native C++-tests controleren de geldigheidsduur van de rechten. De firmware bouwde voor ESP32-C6 met voorbeeldinstellingen.
+- De Windows-startcode is op syntaxis gecontroleerd. De Caddy-configuratie is alleen nagelezen. De fysieke sensorproef vond plaats op een eerdere privéopstelling. Upload, bedrading, USB-klok en werkelijk wifi-verlies zijn voor deze versie niet opnieuw getest.
