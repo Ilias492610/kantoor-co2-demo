@@ -69,3 +69,31 @@ foreach ($attempt in 1..8) {
     Start-Sleep -Seconds 1
 }
 if (-not $online) { throw 'De HTTPS-inlogpagina is niet bereikbaar. Controleer api.err.log.' }
+Write-Host "Dashboard beschikbaar op $origin/dashboard"
+
+if ([IO.Ports.SerialPort]::GetPortNames() -contains $SerialPort) {
+    $uart = [IO.Ports.SerialPort]::new($SerialPort, 115200)
+    $uart.ReadTimeout = 800
+    $clockSet = $false
+    try {
+        $uart.Open()
+        $uart.WriteLine('TIME ' + [DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
+        $timer = [Diagnostics.Stopwatch]::StartNew()
+        while ($timer.Elapsed.TotalSeconds -lt 4) {
+            try {
+                if ($uart.ReadLine().Trim() -eq 'UTC ingesteld') {
+                    $clockSet = $true
+                    break
+                }
+            } catch [TimeoutException] {}
+        }
+    } finally {
+        $uart.Dispose()
+    }
+    if ($clockSet) { Write-Host "Klok ingesteld via $SerialPort." }
+    else { Write-Warning "Geen klokbevestiging op $SerialPort." }
+} else {
+    Write-Warning "Sluit de ESP32 aan of controleer de COM-poort. Het dashboard is al beschikbaar."
+}
+
+if ($OpenDashboard) { Start-Process "$origin/dashboard" }
