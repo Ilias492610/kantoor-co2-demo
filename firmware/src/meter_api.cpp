@@ -129,6 +129,65 @@ NetworkResponse fetchConfig() {
     return result;
 }
 
+int postMeasurement(const NetworkRequest& request) {
+    NetworkClientSecure client;
+    HTTPClient http;
+    if (!beginRequest(http, client, config::measurementsPath)) {
+        return invalidConfig;
+    }
+
+    JsonDocument body;
+    body["boot_id"] = request.bootId;
+    body["sequence"] = request.sequence;
+    body["simulated"] = false;
+    std::tm utc{};
+    char timestamp[25]{};
+    if (gmtime_r(&request.measuredAt, &utc) &&
+        std::strftime(timestamp, sizeof(timestamp), "%Y-%m-%dT%H:%M:%S.000Z", &utc)) {
+        body["measured_at"] = timestamp;
+    } else {
+        body["measured_at"] = nullptr;
+    }
+
+    const auto& measurement = request.measurement;
+    if (measurement.error) {
+        body["sensor_status"] = "error";
+        body["sensor_error"] = measurement.error;
+        body["temp_c"] = nullptr;
+        body["co2_ppm"] = nullptr;
+    } else {
+        body["sensor_status"] = "ok";
+        body["sensor_error"] = nullptr;
+        body["temp_c"] = measurement.temperatureC;
+        body["co2_ppm"] = measurement.co2Ppm;
+    }
+    String payload;
+    serializeJson(body, payload);
+    http.addHeader("Content-Type", "application/json");
+    if (!requestStillCurrent(request) || monotonicMs() >= request.rightsExpireAt) {
+        return staleConnection;
+    }
+    return http.POST(payload);
+}
+
+void runNetwork(void*) {
+    for (;;) {
+        NetworkRequest request;
+        if (xQueueReceive(networkRequests, &request, portMAX_DELAY) != pdTRUE) {
+            continue;
+        }
+        NetworkResponse result;
+        if (requestStillCurrent(request)) {
+            if (request.kind == RequestKind::config) {
+                result = fetchConfig();
+            } else {
+                result.status = postMeasurement(request);
+            }
+        }
+        xQueueSend(networkResponses, &result, portMAX_DELAY);
+    }
+}
+
 }
 
 bool provisionedSettings() {
@@ -139,6 +198,25 @@ bool provisionedSettings() {
         std::strlen(key) == 64 && std::strspn(key, "0123456789abcdefABCDEF") == 64 &&
         origin.startsWith("https://") && origin.length() > 8 && !origin.endsWith("/") &&
         deviceSettings::trustedCaPem[0] != '\0';
+}
+
+bool startNetworkWorker() {
+    networkRequests = xQueueCreate(1, sizeof(NetworkRequest));
+    networkResponses = xQueueCreate(1, sizeof(NetworkResponse));
+    if (networkRequests && networkResponses &&
+        xTaskCreate(runNetwork, "co2-network", 12288, nullptr, 1, nullptr) == pdPASS) {
+        return true;
+    }
+    if (networkRequests) {
+        vQueueDelete(networkRequests);
+        networkRequests = nullptr;
+    }
+    if (networkResponses) {
+        vQueueDelete(networkResponses);
+        networkResponses = nullptr;
+    }
+    Serial.println("Netwerktaak kon niet worden gestart.");
+    return false;
 }
 
 void connectWifi() {
@@ -159,4 +237,12 @@ bool sameConnection(std::uint32_t epoch) {
 
 bool requestStillCurrent(const NetworkRequest& request) {
     return sameConnection(request.wifiEpoch) && clockVersion() == request.clockRevision;
+}
+
+bool sendNetworkRequest(const NetworkRequest& request) {
+    return networkRequests && xQueueSend(networkRequests, &request, 0) == pdTRUE;
+}
+
+bool takeNetworkResponse(NetworkResponse& response) {
+    return xQueueReceive(networkResponses, &response, 0) == pdTRUE;
 }
