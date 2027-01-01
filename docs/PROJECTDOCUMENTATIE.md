@@ -1,0 +1,45 @@
+# CO₂-meter voor de kantoorkamer
+
+## Systeemontwerp
+
+**SCD40 → I²C → ESP32-C6 → wifi en HTTPS → FastAPI ↔ SQLite**
+
+**Browser ↔ HTTPS ↔ FastAPI ↔ SQLite**
+
+| Onderdeel | Wat het doet |
+| --- | --- |
+| SCD40 | Meet CO₂ in ppm en temperatuur in °C. De ESP32 leest de sensor op I²C-adres 0x62. |
+| ESP32-C6 | Haalt zijn rechten op, leest de sensor en stuurt een meting om de tien seconden als de meter actief en online is. |
+| FastAPI | Controleert de toestelsleutel, de invoer en de rechten. Berekent de waarschuwing en verwerkt wijzigingen aan instellingen. |
+| SQLite | Bewaart accounts, sessies, meters, instellingen, metingen en loggegevens. |
+| Dashboard | Haalt ongeveer om de vijf seconden gegevens op wanneer de tab zichtbaar is. Toont waarden, status, historiek en instellingen. |
+
+### Van meting tot dashboard
+
+Na een herstart krijgt de ESP32 via USB de huidige UTC-tijd. Daarna kan het toestel het HTTPS-certificaat controleren. Het vraagt zijn rechten op met de eigen apparaatsleutel. Pas met geldige rechten start de sensor. De backend bewaart geldige metingen en registreert sensorfouten apart. Het toestel stuurt een opstart-ID en een volgnummer mee. Zo kan de backend een herhaalde aanvraag herkennen.
+
+De backend toont een waarschuwing als een actuele meting boven de ingestelde grens ligt. De startgrens is 1.000 ppm en het instelbereik loopt van 400 tot 2.000 ppm. Na dertig seconden zonder geldige meting toont het dashboard de laatste waarde als verouderd. Een gewone gebruiker ziet alleen de toegewezen meters. De beheerder kan meters beheren, toewijzen en uitschakelen.
+
+## Technische keuzes
+
+| Keuze | Reden en alternatief |
+| --- | --- |
+| ESP32-C6 met SCD40 | De ESP32 heeft wifi aan boord en ondersteunt I²C. De SCD40 meet CO₂ rechtstreeks. Een BME280 meet temperatuur, vochtigheid en druk en kan de CO₂-vraag dus niet beantwoorden. Een bord zonder ingebouwde wifi zou een extra module vragen. |
+| Arduino C++ met PlatformIO | De code gebruikt de Sensirion-bibliotheek en een vaste bouwomgeving. ESP-IDF geeft meer controle maar vraagt bij dit prototype meer opzet en code. |
+| FastAPI met Jinja en gewone JavaScript | FastAPI valideert aanvragen en maakt een OpenAPI-schema. Jinja en beperkte JavaScript houden de webcomponent in hetzelfde project. Flask zou meer validatie en API-documentatie apart vragen. |
+| REST en polling | Om de vijf seconden ophalen is voldoende voor het dashboard. WebSockets vragen een open verbinding en extra herstelgedrag waar deze opstelling weinig aan heeft. |
+| SQLite | Eén lokale backend en één meter passen in een eenvoudige databank zonder apart serverproces. Bij meerdere backendservers kan PostgreSQL beter passen. |
+| HTTPS en eigen toestelsleutel | HTTPS beschermt het verkeer. De API herkent elke meter via een aparte sleutel. Webgebruikers werken met een eigen account, Argon2id, sessiecookies en CSRF-controle. |
+
+De API bewaart een hash van de toestelsleutel. Wifi-instellingen, sleutels en de databank staan lokaal buiten Git en OneDrive. De auditlog bevat de gebeurtenis, het tijdstip, een aanvraag-ID en beperkte details. Voorbeelden zijn een login, een aangepaste grens, een geaccepteerde meting en een sensorfout.
+
+### Datamodel
+
+| Tabel | Belangrijkste velden en relatie |
+| --- | --- |
+| users | Account, rol, wachtwoordhash en actiefstatus. Een gebruiker kan meerdere meters en sessies hebben. |
+| sessions | Sessiehash, vervaltijd en CSRF-hash. Vóór login is er een tijdelijke sessie zonder gebruiker. |
+| devices | Toestel-ID, eigenaar, naam, sleutelhash en actiefstatus. |
+| configurations | Eén configuratie per meter, met versie en CO₂-grens. |
+| measurements | Toestel-ID, opstart-ID, volgnummer, meet- en ontvangsttijd, temperatuur, CO₂ en aanduiding echt of simulatie. |
+| audit_events | Actie, actor, tijdstip, aanvraag-ID en details. Een gebeurtenis kan bij een meter horen. |
